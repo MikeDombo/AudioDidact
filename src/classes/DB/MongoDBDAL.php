@@ -275,7 +275,8 @@ class MongoDBDAL extends DAL {
 	 * @return User
 	 */
 	public function getUserByUsername($username){
-		$data = $this->users->findOne(["username" => $username]);
+		// Cast to string so that array input cannot become a query operator
+		$data = $this->users->findOne(["username" => mb_strtolower((string) $username)]);
 
 		return $this->setUser($data);
 	}
@@ -287,7 +288,8 @@ class MongoDBDAL extends DAL {
 	 * @return User
 	 */
 	public function getUserByWebID($webID){
-		$data = $this->users->findOne(["webID" => $webID]);
+		// Cast to string so that array input cannot become a query operator
+		$data = $this->users->findOne(["webID" => mb_strtolower((string) $webID)]);
 
 		return $this->setUser($data);
 	}
@@ -299,7 +301,8 @@ class MongoDBDAL extends DAL {
 	 * @return User
 	 */
 	public function getUserByEmail($email){
-		$data = $this->users->findOne(["email" => $email]);
+		// Cast to string so that array input cannot become a query operator
+		$data = $this->users->findOne(["email" => mb_strtolower((string) $email)]);
 
 		return $this->setUser($data);
 	}
@@ -311,10 +314,17 @@ class MongoDBDAL extends DAL {
 	 * @return mixed
 	 */
 	public function makeDB($code){
-		return;
+		if($code == 2){
+			// Lowercase every stored webID
+			$this->users->updateMany(["webID" => ['$regex' => '[A-Z]']], [['$set' => ["webID" => ['$toLower' => '$webID']]]]);
+		}
 	}
 
 	public function verifyDB(){
+		if($this->users->countDocuments(["webID" => ['$regex' => '[A-Z]']]) > 0){
+			return 2;
+		}
+
 		return 0;
 	}
 

@@ -1,22 +1,20 @@
-FROM php:7.2-apache
+FROM php:8.4-apache
 LABEL maintainer="Michael Dombrowski -- http://mikedombrowski.com"
 
+RUN apt-get update \
+	&& apt-get install -y --no-install-recommends ffmpeg unzip libcurl4-openssl-dev libssl-dev pkg-config \
+	&& rm -rf /var/lib/apt/lists/* \
+	&& docker-php-ext-install pdo_mysql opcache > /dev/null \
+	&& pecl install mongodb > /dev/null \
+	&& docker-php-ext-enable mongodb
 
-RUN	apt-get update && apt-get install -yqq ffmpeg zip unzip curl gnupg2; \ 
-	curl -sL https://deb.nodesource.com/setup_9.x | bash -
-
-RUN	apt-get install -yqq nodejs libcurl4-openssl-dev pkg-config libssl-dev libpcre3-dev zlib1g-dev libbson-dev libmongoc-dev; \
-	rm -rf /var/lib/apt/lists/*; \
-	docker-php-ext-install pdo_mysql opcache > /dev/null; \
-	pecl update-channels && pecl install mongodb > /dev/null && docker-php-ext-enable mongodb;
-
-# set recommended PHP.ini settings
-RUN { \
+# Start from PHP's production defaults (errors are logged, never shown to visitors), then apply our settings
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+	&& { \
 		echo 'opcache.memory_consumption=128'; \
 		echo 'opcache.interned_strings_buffer=8'; \
 		echo 'opcache.max_accelerated_files=4000'; \
 		echo 'opcache.revalidate_freq=2'; \
-		echo 'opcache.fast_shutdown=1'; \
 		echo 'opcache.enable_cli=1'; \
 		echo 'max_execution_time=360'; \
 		echo 'variables_order="EGPCS"'; \
@@ -27,24 +25,22 @@ RUN { \
 		echo 'allow_url_fopen=On'; \
 		echo 'session.use_cookies=1'; \
 		echo 'session.use_only_cookies=1'; \
+		echo 'session.use_strict_mode=1'; \
 		echo 'session.name=PHPSESSID'; \
 		echo 'session.gc_probability=1'; \
 		echo 'session.gc_divisor=1000'; \
 		echo 'session.gc_maxlifetime=259200'; \
-	} > /usr/local/etc/php/conf.d/opcache-recommended.ini
+	} > "$PHP_INI_DIR/conf.d/audiodidact.ini"
 
-RUN a2enmod rewrite expires headers && service apache2 restart
+RUN a2enmod rewrite expires headers
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 COPY src /var/www/html
 COPY config.yml /var/www/config.yml
 
-WORKDIR /var/www/
-RUN	curl -sS https://getcomposer.org/installer | php; 
-
 WORKDIR /var/www/html
-RUN	rm -f composer.lock; \
-	php /var/www/composer.phar install; \
-	chown -R www-data:www-data /var/www/
+RUN COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --no-interaction --no-progress --optimize-autoloader \
+	&& chown -R www-data:www-data /var/www/
 
 EXPOSE 80/TCP
-

@@ -87,11 +87,11 @@ function checkFilesExist(DAL $dal, User $user){
 /**
  * Download the video if not downloaded and add or update the feed DB
  *
- * @param \AudioDidact\SupportedSites\SupportedSite $download
+ * @param \AudioDidact\SupportedSites\SupportedSite|null $download null when no site supports the URL
  * @param \AudioDidact\User $user
  * @param \AudioDidact\DB\DAL $dal
  */
-function downloadAllAndUpdateDB(SupportedSite $download, User $user, DAL $dal){
+function downloadAllAndUpdateDB(?SupportedSite $download, User $user, DAL $dal){
 	if($download != null){
 		$video = $download->getVideo();
 		// If not all thumbnail, video, and audio are downloaded, then download them in that order

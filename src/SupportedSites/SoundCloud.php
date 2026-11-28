@@ -24,7 +24,7 @@ class SoundCloud extends SupportedSite {
 
 		// If there is a URL/ID, continue
 		if($str != null){
-			if(!filter_var($str, FILTER_VALIDATE_URL) || !mb_strpos($str, "soundcloud")){
+			if(!filter_var($str, FILTER_VALIDATE_URL) || !static::supportsURL($str)){
 				throw new \Exception($this->invalidURLMessage);
 			}
 			$this->video->setURL($str);
@@ -82,6 +82,9 @@ class SoundCloud extends SupportedSite {
 			return false;
 		}
 		$jsURL = $jsURLs[1][0];
+		if(!static::urlHostMatches($jsURL, ["sndcdn.com", "soundcloud.com"])){
+			return false;
+		}
 		// Grab the client ID from te javascript
 		$jsFile = file_get_contents($jsURL);
 		preg_match_all("/\Wclient_id:\"(.*)\"/iU", $jsFile, $clientIDs);
@@ -117,6 +120,10 @@ class SoundCloud extends SupportedSite {
 			if(isset($a["title"]) && isset($a["uri"]) && isset($a["description"])){
 				$id = explode("/", $a["uri"]);
 				$videoId = $id[count($id) - 1];
+				// The ID becomes part of file names, so it must be a numeric SoundCloud track ID
+				if(!preg_match('~^[0-9]+$~', (string) $videoId)){
+					return false;
+				}
 				$description = $a["description"];
 				$title = $a["title"];
 				$author = $a["user"]["username"];
@@ -125,6 +132,10 @@ class SoundCloud extends SupportedSite {
 				}
 				else{
 					$this->thumbnailURL = str_replace("large.jpg", "t500x500.jpg", $a["user"]["avatar_url"]);
+				}
+
+				if(!static::urlHostMatches($this->thumbnailURL, ["sndcdn.com"])){
+					return false;
 				}
 
 				return ["ID" => $videoId, "description" => $description, "title" => $title, "author" => $author];
@@ -204,7 +215,7 @@ class SoundCloud extends SupportedSite {
 	}
 
 	public static function supportsURL($url){
-		return mb_strpos($url, "soundcloud.com") > -1;
+		return static::urlHostMatches($url, ["soundcloud.com"]);
 	}
 
 

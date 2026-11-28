@@ -17,5 +17,5 @@ div.col-md-6
 						source(src=ep.episodeFile type="audio/mpeg")
 						| Your browser does not support the audio element.
 				button(class="btn btn-outline-info btn-large playspeed") Playback Speed: x
-				div.card-text
-					p !{ep.description}
+				//- description is built by GlobalFunctions::textToSafeHTML, which escapes all of its text
+				div.card-text !{ep.description}

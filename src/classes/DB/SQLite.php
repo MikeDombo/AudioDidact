@@ -59,7 +59,7 @@ class SQLite extends MySQLDAL {
 	 * @param $pdoStr
 	 * @param \PDO|null $p
 	 */
-	public function __construct($pdoStr, \PDO $p = null){
+	public function __construct($pdoStr, ?\PDO $p = null){
 		$this->myDBTables = [$this->userTable, $this->feedTable];
 		$this->correctSchemas = [$this->userTable => $this->userCorrect, $this->feedTable => $this->feedCorrect];
 		try{

@@ -96,9 +96,8 @@ class PodTube {
 		$webThumb = LOCAL_URL . DOWNLOAD_PATH . "/" . $video->getThumbnailFilename();
 		$filePath = DOWNLOAD_PATH . DIRECTORY_SEPARATOR . $filenameWithExt;
 
-		// Make description links clickable
-		$descr = mb_ereg_replace('(https?://([-\w\.]+)+(:\d+)?(/([\w/_\.%-=#~\@!]*(\?\S+)?)?)?)', '<a href="\\1">\\1</a>', $descr);
-		$descr = nl2br($descr);
+		// Escape the description and make its links clickable
+		$descr = GlobalFunctions::textToSafeHTML($descr, false);
 
 		// Get the duration of the video and use it for the itunes:duration tag
 		$duration = SupportedSites\SupportedSite::getDuration($filePath);
@@ -106,9 +105,9 @@ class PodTube {
 		$newItem->setTitle($title);
 		$newItem->setLink($video->getURL());
 		// Set description to be the title, author, thumbnail, and then the original video description
-		$newItem->setDescription("<h1>$title</h1><h2>$author</h2>
-			<p><img class=\"alignleft size-medium\" src=\"$webThumb\" alt=\"" . htmlentities($title) . " -- " . htmlentities($author) . "
-			\" width=\"100%\" height=\"auto\"/></p><p>$descr</p>");
+		$newItem->setDescription("<h1>" . GlobalFunctions::escapeHTML($title) . "</h1><h2>" . GlobalFunctions::escapeHTML($author) . "</h2>
+			<p><img class=\"alignleft size-medium\" src=\"" . GlobalFunctions::escapeHTML($webThumb) . "\" alt=\""
+			. GlobalFunctions::escapeHTML($title) . " -- " . GlobalFunctions::escapeHTML($author) . "\" width=\"100%\" height=\"auto\"/></p><p>$descr</p>");
 
 		if($video->isIsVideo()){
 			$newItem->addElement('media:content', ['media:title' => $title], ['fileSize' => filesize($filePath),

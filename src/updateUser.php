@@ -18,10 +18,10 @@ if($_SERVER['REQUEST_METHOD'] == "POST"){
 	$changeSuccess = true;
 	switch($_POST["name"]){
 		case "fname":
-			$user->setFname(filter_var($_POST["value"], FILTER_SANITIZE_STRING));
+			$user->setFname(GlobalFunctions::sanitizeString($_POST["value"]));
 			break;
 		case "lname":
-			$user->setLname(filter_var($_POST["value"], FILTER_SANITIZE_STRING));
+			$user->setLname(GlobalFunctions::sanitizeString($_POST["value"]));
 			break;
 		case "gender":
 			if($_POST["value"] == 1 || $_POST["value"] == 2 || $_POST["value"] == 3){
@@ -57,6 +57,8 @@ if($_SERVER['REQUEST_METHOD'] == "POST"){
 			$user->setPrivateFeed($_POST["value"]);
 			break;
 		case "webID":
+			// WebIDs are stored and routed in lowercase
+			$_POST["value"] = mb_strtolower((string) $_POST["value"]);
 			if(!$dal->webIDExists($_POST["value"])){
 				if(!$user->validateWebID($_POST["value"])){
 					echo json_encode(["success" => false, "error" => "Custom URL contains invalid characters!"]);

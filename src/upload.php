@@ -30,44 +30,45 @@ $dal = GlobalFunctions::getDAL();
 // If a video is being requested, then add the video, otherwise just show the current feed
 if(GlobalFunctions::fullVerifyCSRF() && isset($_FILES["yt"])){
 	if($_FILES["yt"]["error"] > 0){
-		echo json_encode(['error' => 'File Upload Error Code:' . $_FILES["yt"]["error"]]);
+		echo json_encode(['error' => 'File Upload Error Code:' . intval($_FILES["yt"]["error"])]);
 		exit(1);
 	}
-	else{
-		$extension = pathinfo($_FILES["yt"]["name"])["extension"];
-		if($extension != "mp3" && $extension != "mp4"){
-			echo json_encode(['error' => 'Unsupported Extension!']);
-			exit(1);
-		}
-		move_uploaded_file($_FILES["yt"]["tmp_name"], $outputDir . $_FILES["yt"]["name"]);
-		$generatedID = hash_file("sha256", $outputDir . $_FILES["yt"]["name"]);
-		rename($outputDir . $_FILES["yt"]["name"], $outputDir . $generatedID . "." . $extension);
-
-		$thumbnailFilename = $generatedID . ".jpg";
-		// Save art from base64 encoded data
-		if(mb_strpos($_POST["art"], "data:image") > -1){
-			$thumbnailFilename = saveBase64Image($_POST["art"], $generatedID, $outputDir);
-		}
-		// Save art from URL
-		else if(!empty($_POST["art"])){
-			$content = file_get_contents($_POST["art"]);
-			$fp = fopen($outputDir . $generatedID . ".jpg", "w");
-			fwrite($fp, $content);
-			fclose($fp);
-		}
-		// If no art is provided, use "no image available" from wikimedia
-		else{
-			$content = file_get_contents("https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/No_image_available.svg/300px-No_image_available.svg.png");
-			$fp = fopen($outputDir . $generatedID . ".jpg", "w");
-			fwrite($fp, $content);
-			fclose($fp);
-		}
-
-		echo json_encode(['error' => false]);
+	$extension = mb_strtolower(pathinfo((string) $_FILES["yt"]["name"], PATHINFO_EXTENSION));
+	if($extension !== "mp3" && $extension !== "mp4"){
+		echo json_encode(['error' => 'Unsupported Extension!']);
+		exit(1);
+	}
+	if(!is_uploaded_file($_FILES["yt"]["tmp_name"])){
+		echo json_encode(['error' => 'File Upload Error']);
+		exit(1);
 	}
 
-	$data = ["ID" => $generatedID, "description" => htmlentities($_POST["description"], ENT_HTML5, "UTF-8"),
-		"title" => $_POST["title"], "author" => $_POST["author"], "filename" => $_FILES["yt"]["name"],
+	// Check the album art before anything is written. Art may be a base64 data URI or an http(s) URL; the saved
+	// file's extension always comes from the decoded image itself.
+	try{
+		$art = isset($_POST["art"]) ? trim((string) $_POST["art"]) : "";
+		$artBytes = $art === "" ? AlbumArt::defaultArt() : AlbumArt::fromInput($art);
+		AlbumArt::extensionFor($artBytes);
+	}
+	catch(\InvalidArgumentException $e){
+		echo json_encode(['error' => $e->getMessage()]);
+		exit(1);
+	}
+
+	// Name the file after its contents; the client's filename is never used as a path
+	$generatedID = hash_file("sha256", $_FILES["yt"]["tmp_name"]);
+	if(!move_uploaded_file($_FILES["yt"]["tmp_name"], $outputDir . $generatedID . "." . $extension)){
+		echo json_encode(['error' => 'File Upload Error']);
+		exit(1);
+	}
+	$thumbnailFilename = AlbumArt::save($artBytes, $generatedID, $outputDir);
+
+	echo json_encode(['error' => false]);
+
+	// Text is stored as entered and escaped when it is displayed
+	$data = ["ID" => $generatedID, "description" => (string) ($_POST["description"] ?? ""),
+		"title" => (string) ($_POST["title"] ?? ""), "author" => (string) ($_POST["author"] ?? ""),
+		"filename" => (string) $_FILES["yt"]["name"],
 		"thumbnailFilename" => $thumbnailFilename,
 		"duration" => SupportedSites\SupportedSite::getDurationSeconds(DOWNLOAD_PATH . "/" . $generatedID . "." . $extension)];
 
@@ -77,54 +78,28 @@ if(GlobalFunctions::fullVerifyCSRF() && isset($_FILES["yt"])){
 	}
 
 	// Try to download all the files, but if an error occurs, do not add the video to the feed
-	$download = new SupportedSites\ManualUpload($data, $isVideo);
-	$video = $download->getVideo();
+	try{
+		$download = new SupportedSites\ManualUpload($data, $isVideo);
+		$video = $download->getVideo();
 
-	// If not all thumbnail, video, and audio are downloaded, then download them in that order
-	if(!$download->allDownloaded()){
-		$download->downloadThumbnail();
-		$download->downloadVideo();
+		// If not all thumbnail, video, and audio are downloaded, then download them in that order
+		if(!$download->allDownloaded()){
+			$download->downloadThumbnail();
+			$download->downloadVideo();
+			if(!$video->isIsVideo()){
+				$download->convert();
+			}
+		}
 		if(!$video->isIsVideo()){
-			$download->convert();
+			$download->applyArt();
 		}
 	}
-	if(!$video->isIsVideo()){
-		$download->applyArt();
+	catch(\Exception $e){
+		SupportedSites\SupportedSite::echoErrorJSON($e->getMessage());
+		exit(1);
 	}
 	if(!$dal->inFeed($video, $user)){
 		$dal->addVideo($video, $user);
 	}
 	PodTube::makeFullFeed($user, $dal);
-}
-
-/**
- * Saves a given base64 encoded image to a jpg file
- *
- * @param $base64ImageString string base64 encoded image
- * @param $outputFileNoExt string output filename without an extension specified
- * @param $pathEndSlash string path of where to save the file without a trailing slash
- * @return string Full filename that was written into
- */
-function saveBase64Image($base64ImageString, $outputFileNoExt, $pathEndSlash){
-	$splited = explode(',', mb_substr($base64ImageString, 5), 2);
-	$mime = $splited[0];
-	$data = $splited[1];
-	$outputFileWithExt = $outputFileNoExt;
-
-	$mimeSplitWithoutBase64 = explode(';', $mime, 2);
-	$mimeSplit = explode('/', $mimeSplitWithoutBase64[0], 2);
-	if(count($mimeSplit) == 2){
-		$extension = $mimeSplit[1];
-		if($extension == 'jpeg'){
-			$extension = 'jpg';
-		}
-		else if($extension == "png"){
-			$extension = "png";
-		}
-
-		$outputFileWithExt .= '.' . $extension;
-	}
-	file_put_contents($pathEndSlash . $outputFileWithExt, base64_decode($data));
-
-	return $outputFileWithExt;
 }
