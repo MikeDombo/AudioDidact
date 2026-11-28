@@ -14,7 +14,7 @@ Options -Indexes
 </IfModule>
 
 # Configuration, databases (including SQLite files), logs and dependency manifests are never served
-<FilesMatch "(?i)(\.(ya?ml|sqlite3?|db3?|s3db|sl3|lock|log|ini|txt|md|sh|bat|phar|dist)|-(journal|wal|shm)|^composer\.json)$">
+<FilesMatch "(?i)(\.(ya?ml|sqlite3?|db3?|s3db|sl3|lock|log|ini|txt|md|sh|bat|phar|dist)|-(journal|wal|shm|mj[0-9a-f]+)|^composer\.json)$">
   Require all denied
 </FilesMatch>
 <IfModule mod_deflate.c>

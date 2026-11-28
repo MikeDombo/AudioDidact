@@ -300,6 +300,26 @@ class GlobalFunctions {
 	}
 
 	/**
+	 * Splits a request path into lowercase segments, relative to the folder AudioDidact is installed in. Only a
+	 * leading folder is removed, so a path segment that merely contains the folder name is left alone.
+	 *
+	 * @param string $requestURI e.g. "/audio/user/claudio/feed/?x=1"
+	 * @param string $subdir install folder from base-url, e.g. "audio/" or ""
+	 * @return array non-empty segments, keyed by position starting at 1 (e.g. [1 => "user", 2 => "claudio"])
+	 */
+	public static function requestPathSegments($requestURI, $subdir){
+		$path = mb_strtolower((string) parse_url((string) $requestURI, PHP_URL_PATH));
+		$prefix = "/" . mb_strtolower((string) $subdir);
+		if($subdir !== "" && mb_strpos($path . "/", $prefix) === 0){
+			$path = "/" . mb_substr($path, mb_strlen($prefix));
+		}
+
+		return array_filter(explode("/", $path), function($segment){
+			return $segment !== "";
+		});
+	}
+
+	/**
 	 * Replacement for the deprecated FILTER_SANITIZE_STRING filter: removes tags and NUL bytes and encodes quotes.
 	 *
 	 * @param string $value

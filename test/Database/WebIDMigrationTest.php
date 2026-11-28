@@ -102,7 +102,9 @@ class WebIDMigrationTest extends TestCase {
 
 		// Bob's username would become the webID "bob", which Alice already uses
 		$bob = new \AudioDidact\User();
-		$this->assertStringContainsString("failed", $bob->signup("Bob", "bob-password", "bob@example.com", $dal, false));
+		// The signup check must catch this, not the database index (which would fail with an "unknown error")
+		$this->assertSame("Sign up failed:\nUsername or email already in use!",
+			$bob->signup("Bob", "bob-password", "bob@example.com", $dal, false));
 		$this->assertFalse($dal->usernameExists("bob"));
 
 		// The database itself also refuses a duplicate webID

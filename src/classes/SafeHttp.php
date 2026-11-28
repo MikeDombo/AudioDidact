@@ -164,6 +164,9 @@ class SafeHttp {
 		"fec0::/10",      // site-local (deprecated)
 		"ff00::/8",       // IPv6 multicast
 		"224.0.0.0/4",    // IPv4 multicast
+		"::/96",          // IPv4-compatible IPv6 (e.g. ::7f00:1 is 127.0.0.1)
+		"::ffff:0:0/96",  // IPv4-mapped IPv6, in any notation
+		"::ffff:0:0:0/96", // IPv4-translated IPv6 (e.g. ::ffff:0:7f00:1)
 	];
 
 	/**

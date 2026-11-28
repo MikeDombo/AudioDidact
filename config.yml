@@ -39,8 +39,9 @@ database:
   ##### SQLite #####
 
   #driver: "sqlite"
-  # Keep the database file outside the web root, so it can never be downloaded
-  #connection-string: "sqlite:../audiodidact.sqlite"
+  # Use an absolute path outside the web root (the folder must exist and be writable by the web server),
+  # so the database can never be downloaded
+  #connection-string: "sqlite:/var/lib/audiodidact/audiodidact.sqlite"
 
   ##### END SQLite #####
 

@@ -67,7 +67,7 @@ done
 echo "== Pages and server configuration"
 status 200 "home page loads" "$BASE/"
 status 200 "FAQ page loads" "$BASE/faq"
-in_app 'printf "<?php echo 6*7;" > /var/www/html/temp/evil.php; echo hi > /var/www/html/temp/notes.txt; echo db > /var/www/html/data.sqlite; echo db > /var/www/html/temp/data.sqlite3'
+in_app 'printf "<?php echo 6*7;" > /var/www/html/temp/evil.php; echo hi > /var/www/html/temp/notes.txt; echo db > /var/www/html/data.sqlite; echo db > /var/www/html/temp/data.sqlite3; echo db > /var/www/html/data.sqlite-mj1a2b3c4d'
 status 403 "download folder is not listed" "$BASE/temp/"
 status 403 "PHP in the download folder is not served" "$BASE/temp/evil.php"
 body_lacks "PHP in the download folder does not run" "42"
@@ -79,6 +79,7 @@ in_app 'rm -rf /var/www/html/temp/sub'
 status 403 "non-media files in the download folder are not served" "$BASE/temp/notes.txt"
 status 403 "SQLite file in the download folder is not served" "$BASE/temp/data.sqlite3"
 status 403 "SQLite database in the web root is not served" "$BASE/data.sqlite"
+status 403 "SQLite super-journal in the web root is not served" "$BASE/data.sqlite-mj1a2b3c4d"
 status 403 "composer.json is not served" "$BASE/composer.json"
 status 403 "composer.lock is not served" "$BASE/composer.lock"
 status 403 "vendor folder is not served" "$BASE/vendor/autoload.php"
