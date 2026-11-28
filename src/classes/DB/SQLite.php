@@ -151,10 +151,11 @@ class SQLite extends MySQLDAL {
 		$sql = "";
 		// Loop through the given tables
 		foreach($correctTables as $tableName => $table){
+			$existingColumns = $this->columnNames($currentTables[$tableName]);
 			// Loop through all the columns in a table
 			foreach($table as $i => $correct){
-				// Check if the current column is in the existing database table
-				if(!in_array($correct, $currentTables[$tableName], true)){
+				// Only add columns that don't exist at all
+				if(!in_array(mb_strtolower($this->columnName($correct)), $existingColumns, true)){
 					$sql .= "ALTER TABLE `" . $tableName . "` ADD " . $this->makeColumnSQL($correct);
 					$sql .= ";";
 				}
@@ -162,6 +163,16 @@ class SQLite extends MySQLDAL {
 		}
 
 		return $sql;
+	}
+
+	/**
+	 * Returns the name of a column from its PRAGMA table_info description
+	 *
+	 * @param $column array dictionary representing a column's schema
+	 * @return string
+	 */
+	protected function columnName($column){
+		return $column["name"];
 	}
 
 	/**

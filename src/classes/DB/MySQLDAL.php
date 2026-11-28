@@ -646,10 +646,13 @@ class MySQLDAL extends DAL {
 		$sql = "";
 		// Loop through the given tables
 		foreach($correctTables as $tableName => $table){
+			$existingColumns = $this->columnNames($currentTables[$tableName]);
 			// Loop through all the columns in a table
 			foreach($table as $i => $correct){
-				// Check if the current column is in the existing database table
-				if(!in_array($correct, $currentTables[$tableName], true)){
+				// Only add columns that don't exist at all. Database versions describe the same column
+				// differently (e.g. int vs int(11), DEFAULT_GENERATED, current_timestamp()), so comparing the
+				// full description would try to re-add columns that are already there.
+				if(!in_array(mb_strtolower($this->columnName($correct)), $existingColumns, true)){
 					$sql .= "ALTER TABLE `" . $tableName . "` ADD " . $this->makeColumnSQL($correct);
 					if($i == 0){
 						$sql .= " FIRST";
@@ -721,12 +724,32 @@ class MySQLDAL extends DAL {
 	 * @return bool
 	 */
 	private function verifySchema($correct, $existing){
-	    unset($correct["Extra"]);
-	    unset($existing["Extra"]);
-		sort($correct);
-		sort($existing);
+		// Only check that every expected column exists. The update can only add missing columns, and the
+		// reported type/default/extra of a column varies between MySQL, MariaDB, and SQLite versions.
+		return count(array_diff($this->columnNames($correct), $this->columnNames($existing))) === 0;
+	}
 
-		return $correct == $existing;
+	/**
+	 * Returns the name of a column from its schema description
+	 *
+	 * @param $column array dictionary representing a column's schema
+	 * @return string
+	 */
+	protected function columnName($column){
+		return $column["Field"];
+	}
+
+	/**
+	 * Returns the lowercased names of all columns in a table schema. Column names are case-insensitive in both
+	 * MySQL and SQLite.
+	 *
+	 * @param $table array list of column schema dictionaries
+	 * @return array
+	 */
+	protected function columnNames($table){
+		return array_map(function($column){
+			return mb_strtolower($this->columnName($column));
+		}, $table);
 	}
 
 	/**
