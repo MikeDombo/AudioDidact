@@ -47,17 +47,14 @@ function makeUserPage($webID, $edit, $verifyEmail = null){
 		for($x = 0; $x < $user->getFeedLength() && isset($items[$x]); $x++){
 			/** @var \AudioDidact\Video $i */
 			$i = $items[$x];
-			$descr = $i->getDesc();
-
-			// Limit description to 3 lines initially
-			$words = explode("\n", $descr, 4);
-			if(count($words) > 3){
-				$words[3] = "<p id='" . $i->getId() . "' style='display:none;'>" . trim($words[3]) . " </p></p>";
-				$words[4] = "<a onclick='$(\"#" . $i->getId() . "\").show();'>Continue Reading...</a>";
+			// Limit description to 3 lines initially. Descriptions come from users and third-party sites, so all of
+			// it is escaped; only links and line breaks are turned into HTML.
+			$lines = explode("\n", str_replace("\r\n", "\n", (string) $i->getDesc()), 4);
+			$descr = GlobalFunctions::textToSafeHTML(implode("\n", array_slice($lines, 0, 3)));
+			if(count($lines) > 3){
+				$descr .= "<details><summary>Continue Reading...</summary>"
+					. GlobalFunctions::textToSafeHTML(trim($lines[3])) . "</details>";
 			}
-			$descr = implode("\n", $words);
-			$descr = mb_ereg_replace('(https?://([-\w\.]+)+(:\d+)?(/([\w/_\.%-=#~\@!]*(\?\S+)?)?)?)', '<a href="\\1" target="_blank">\\1</a>', $descr);
-			$descr = nl2br($descr);
 
 			$thumb = LOCAL_URL . DOWNLOAD_PATH . '/' . $i->getThumbnailFilename();
 			$episodeFile = LOCAL_URL . DOWNLOAD_PATH . '/' . $i->getFilename() . $i->getFileExtension();

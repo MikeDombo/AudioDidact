@@ -253,41 +253,35 @@ function printUserFeed($webID){
 
 		return;
 	}
-	if($requestedUser->isPrivateFeed() && httpAuthenticate($dal)){
-		header('Content-Type: application/xml; charset=utf-8');
-		echo $requestedUser->getFeedText();
+	if($requestedUser->isPrivateFeed() && !httpAuthenticate($requestedUser)){
+		return;
 	}
-	else if(!$requestedUser->isPrivateFeed()){
-		header('Content-Type: application/xml; charset=utf-8');
-		echo $requestedUser->getFeedText();
-	}
+	header('Content-Type: application/xml; charset=utf-8');
+	echo $requestedUser->getFeedText();
 }
 
 /**
- * Sends HTTP Basic Authentication headers to the user and authenticates against the database
+ * Sends HTTP Basic Authentication headers to the user and checks that the credentials belong to the owner of the
+ * private feed. Credentials of any other account are rejected.
  *
- * @param \AudioDidact\DB\DAL $dal
+ * @param \AudioDidact\User $feedOwner the user whose private feed is being requested
  * @return bool
  */
-function httpAuthenticate(\AudioDidact\DB\DAL $dal){
-	if(!isset($_SERVER['PHP_AUTH_USER'])){
-		header('WWW-Authenticate: Basic realm="Private User Feed"');
-		header('HTTP/1.0 401 Unauthorized');
-		echo "User must be authenticated to continue";
-
-		return false;
-	}
-	else if(isset($_SERVER['PHP_AUTH_USER']) && isset($_SERVER['PHP_AUTH_PW']) &&
-		$dal->usernameExists($_SERVER['PHP_AUTH_USER']) &&
-		$dal->getUserByUsername($_SERVER['PHP_AUTH_USER'])->passwdCorrect($_SERVER['PHP_AUTH_PW'])
-	){
+function httpAuthenticate(\AudioDidact\User $feedOwner){
+	$login = isset($_SERVER['PHP_AUTH_USER']) ? $_SERVER['PHP_AUTH_USER'] : null;
+	$password = isset($_SERVER['PHP_AUTH_PW']) ? $_SERVER['PHP_AUTH_PW'] : null;
+	if($login !== null && $password !== null && $feedOwner->credentialsMatch($login, $password)){
 		return true;
 	}
-	else{
-		header('WWW-Authenticate: Basic realm="Private User Feed"');
-		header('HTTP/1.0 401 Unauthorized');
-		echo "Incorrect username or password.\nUser must be authenticated to continue";
 
-		return false;
+	header('WWW-Authenticate: Basic realm="Private User Feed"');
+	header('HTTP/1.0 401 Unauthorized');
+	if($login === null){
+		echo "User must be authenticated to continue";
 	}
+	else{
+		echo "Incorrect username or password.\nUser must be authenticated to continue";
+	}
+
+	return false;
 }

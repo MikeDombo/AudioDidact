@@ -41,6 +41,9 @@ Subscribe to the generated feed using the URL shown on the Add a Video page to r
 Download this repository and then edit `config.yml` to add your [Google API server key.](https://console.developers.google.com/apis/credentials)
 Set "force-https" to true if you want to use SSL.
 
+- AudioDidact requires PHP 8.2 or newer and `ffmpeg` on the `PATH`.
+- With Apache, the web root needs `AllowOverride All` so the bundled `.htaccess` files apply. They block access to configuration, SQLite databases and application code, and stop anything in the download folder from running as PHP. Other web servers need equivalent rules.
+- If you use SQLite, keep the database file outside the web root (for example `sqlite:/var/lib/audiodidact/db.sqlite`).
 - Set database configuration, also in `config.yml`.
 - Install pug-php, symfony/yaml, and mongodb/mongodb (optional) using composer
 - If using MongoDB, install MongoDB extension from [pecl](https://pecl.php.net/package/mongodb).

@@ -41,13 +41,8 @@ if(!isset($_COOKIE["AD_CSRF"])){
 	$_COOKIE["AD_CSRF"] = $csrfRandom; // Set it locally so that it is immediately usable
 }
 
-// Make download folder if it does not exist and write htaccess file to cache content
-if(!file_exists(__DIR__ . "/" . DOWNLOAD_PATH)){
-	mkdir(__DIR__ . "/" . DOWNLOAD_PATH);
-	file_put_contents(__DIR__ . "/" . DOWNLOAD_PATH . "/.htaccess", "<filesMatch \".(png|jpg|mp3|mp4)$\">
-	Header set Cache-Control \"max-age=604800, public\"
-	</filesMatch>");
-}
+// Make download folder if it does not exist and keep its htaccess file up to date
+GlobalFunctions::ensureDownloadDirectory(__DIR__ . "/" . DOWNLOAD_PATH);
 
 // Download new User from Db
 if(GlobalFunctions::userIsLoggedIn()){

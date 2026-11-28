@@ -252,13 +252,13 @@ class User {
 	}
 
 	/**
-	 * Validates names and other strings using PHP FILTER_SANITIZE_STRING. Returns true if the string is valid
+	 * Validates names and other strings: they must not contain tags or quotes. Returns true if the string is valid
 	 *
 	 * @param $name
 	 * @return bool
 	 */
 	public function validateName($name){
-		return filter_var($name, FILTER_SANITIZE_STRING) == $name;
+		return GlobalFunctions::sanitizeString($name) === $name;
 	}
 
 	/**
@@ -284,6 +284,22 @@ class User {
 
 			return $result;
 		}
+	}
+
+	/**
+	 * Checks that the login (username or email address) belongs to this user and that the password is correct
+	 *
+	 * @param string $login username or email address
+	 * @param string $passwd plaintext password
+	 * @return bool
+	 */
+	public function credentialsMatch($login, $passwd){
+		$login = mb_strtolower(trim((string) $login));
+		if($login === "" || ($login !== $this->getUsername() && $login !== $this->getEmail())){
+			return false;
+		}
+
+		return $this->passwdCorrect((string) $passwd);
 	}
 
 	/**
@@ -421,12 +437,12 @@ class User {
 	}
 
 	/**
-	 * Gets webID
+	 * Gets webID in lowercase
 	 *
-	 * @return mixed
+	 * @return string
 	 */
 	public function getWebID(){
-		return $this->webID;
+		return mb_strtolower((string) $this->webID);
 	}
 
 	/**
@@ -435,7 +451,8 @@ class User {
 	 * @param string $webID
 	 */
 	public function setWebID($webID){
-		$this->webID = $webID;
+		// WebIDs are routed case-insensitively, so they are always stored in lowercase
+		$this->webID = mb_strtolower((string) $webID);
 	}
 
 	/**

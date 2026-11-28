@@ -1,0 +1,10 @@
+.git
+.github
+.idea
+build
+docs
+test
+src/vendor
+src/pug-cache
+src/temp
+**/*.sqlite

@@ -69,7 +69,7 @@ class MySQLDAL extends DAL {
 	 * @param \PDO|null $p
 	 * @internal param \PDO $pdo
 	 */
-	public function __construct($pdoStr, \PDO $p = null){
+	public function __construct($pdoStr, ?\PDO $p = null){
 		$this->myDBTables = [$this->userTable, $this->feedTable];
 		$this->correctSchemas = [$this->userTable => $this->userCorrect, $this->feedTable => $this->feedCorrect];
 
@@ -159,6 +159,7 @@ class MySQLDAL extends DAL {
 	 * @throws \PDOException
 	 */
 	public function getUserByWebID($webID){
+		$webID = mb_strtolower((string) $webID);
 		try{
 			$p = parent::$PDO->prepare("SELECT * FROM $this->userTable WHERE webID=:id");
 			$p->bindValue(":id", $webID, \PDO::PARAM_STR);
@@ -188,7 +189,7 @@ class MySQLDAL extends DAL {
 	 * @throws \PDOException
 	 */
 	public function getUserByUsername($username){
-		$username = mb_strtolower($username);
+		$username = mb_strtolower((string) $username);
 		try{
 			$p = parent::$PDO->prepare("SELECT * FROM $this->userTable WHERE username=:username");
 			$p->bindValue(":username", $username, \PDO::PARAM_STR);
@@ -218,7 +219,7 @@ class MySQLDAL extends DAL {
 	 * @throws \PDOException
 	 */
 	public function getUserByEmail($email){
-		$email = mb_strtolower($email);
+		$email = mb_strtolower((string) $email);
 		try{
 			$p = parent::$PDO->prepare("SELECT * FROM $this->userTable WHERE email=:email");
 			$p->bindValue(":email", $email, \PDO::PARAM_STR);
@@ -611,7 +612,11 @@ class MySQLDAL extends DAL {
 					[$tableName => $this->correctSchemas[$tableName]]);
 			}
 
-			parent::$PDO->exec($alterSQL);
+			if(trim($alterSQL) !== ""){
+				parent::$PDO->exec($alterSQL);
+			}
+			// WebIDs are routed case-insensitively, so they are always stored in lowercase
+			parent::$PDO->exec("UPDATE $this->userTable SET webID = LOWER(webID) WHERE webID <> LOWER(webID)");
 		}
 		catch(\PDOException $e){
 			echo "Database update failed! " . $e->getMessage();
@@ -691,6 +696,10 @@ class MySQLDAL extends DAL {
 				}
 			}
 
+			if($this->hasMixedCaseWebIDs()){
+				return 2;
+			}
+
 			return 0;
 		}
 		catch(\PDOException $e){
@@ -727,6 +736,19 @@ class MySQLDAL extends DAL {
 		// Only check that every expected column exists. The update can only add missing columns, and the
 		// reported type/default/extra of a column varies between MySQL, MariaDB, and SQLite versions.
 		return count(array_diff($this->columnNames($correct), $this->columnNames($existing))) === 0;
+	}
+
+	/**
+	 * Returns true when some stored webIDs are not lowercase. WebIDs are routed case-insensitively, so stored
+	 * values must be lowercase for lookups to work.
+	 *
+	 * @return bool
+	 */
+	protected function hasMixedCaseWebIDs(){
+		$p = parent::$PDO->prepare("SELECT COUNT(*) FROM $this->userTable WHERE webID <> LOWER(webID)");
+		$p->execute();
+
+		return intval($p->fetchColumn()) > 0;
 	}
 
 	/**

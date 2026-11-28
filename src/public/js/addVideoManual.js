@@ -51,7 +51,7 @@ $(document).ready(function (){
 					$("#progress").text("Successfully Uploaded!");
 				}
 				else{
-					$('#Error-Modal-Text').html(r['error']);
+					$('#Error-Modal-Text').text(r['error']);
 					$('#Error-Modal').modal({
 						show: true
 					});
@@ -90,7 +90,7 @@ document.getElementById("albumArtFile").addEventListener("change", (event) => {
 		getBase64(file);
 	}
 	else{
-		$('#Error-Modal-Text').html("Art must be an image!");
+		$('#Error-Modal-Text').text("Art must be an image!");
 		$('#Error-Modal').modal({
 			show: true
 		});

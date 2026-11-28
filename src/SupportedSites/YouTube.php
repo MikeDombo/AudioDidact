@@ -63,11 +63,15 @@ class YouTube extends SupportedSite {
 		// Try and parse the string into a usable ID
 		$tmpId = $this->parseYoutubeURL($str);
 		$vidId = ($tmpId !== false) ? $tmpId : $str;
-		if(mb_strpos($vidId, "/playlist") > -1){
+		if(mb_strpos($vidId, "/playlist") !== false){
 			throw new \Exception("URL is a playlist. AudioDidact does not currently support playlists.");
 		}
-		if(mb_strpos($vidId, "/c/") > -1 || strpos($vidId, "/channel/") > -1 || strpos($vidId, "/user/") > -1){
+		if(mb_strpos($vidId, "/c/") !== false || mb_strpos($vidId, "/channel/") !== false || mb_strpos($vidId, "/user/") !== false){
 			throw new \Exception("URL is a channel. AudioDidact does not, and likely will not ever, support downloading of channels.");
+		}
+		// The ID becomes part of file names, so it must be a real YouTube video ID
+		if(!preg_match('~^[A-Za-z0-9_-]{11}$~', $vidId)){
+			throw new \Exception("Could not find a YouTube video ID in that URL.");
 		}
 		$url = sprintf($this->YouTubeBaseURL . "watch?v=%s", $vidId);
 		// Get HTTP status of the video url and make sure that it is
@@ -300,7 +304,7 @@ class YouTube extends SupportedSite {
 	}
 
 	public static function supportsURL($url){
-		return (mb_strpos($url, "youtube") > -1) || (mb_strpos($url, "youtu.be") > -1);
+		return static::urlHostMatches($url, ["youtube.com", "youtu.be"]);
 	}
 
 

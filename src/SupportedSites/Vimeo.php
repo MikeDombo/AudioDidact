@@ -63,6 +63,9 @@ class Vimeo extends SupportedSite {
 		$downloadURLs = $config["request"]["files"]["progressive"];
 		$this->downloadURL = $downloadURLs[count($downloadURLs) - 1]["url"];
 		$this->thumbnailURL = $config["video"]["thumbs"]["640"];
+		if(!static::urlHostMatches($this->thumbnailURL, ["vimeocdn.com"])){
+			throw new \Exception("Unexpected Vimeo thumbnail URL");
+		}
 
 		$info = [];
 		$info["author"] = $config["video"]["owner"]["name"];
@@ -139,7 +142,7 @@ class Vimeo extends SupportedSite {
 	}
 
 	public static function supportsURL($url){
-		return mb_strpos($url, "vimeo.com") > -1;
+		return static::urlHostMatches($url, ["vimeo.com"]);
 	}
 
 }
