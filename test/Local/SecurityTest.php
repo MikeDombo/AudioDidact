@@ -206,13 +206,27 @@ class SecurityTest extends TestCase {
 	}
 
 	public function testSpecialIPv6AndMulticastRangesAreBlocked(){
-		foreach(["64:ff9b::7f00:1", "64:ff9b::a9fe:a9fe", "64:ff9b:1::1", "2002:7f00:1::", "fec0::1", "ff02::1", "224.0.0.1",
+		foreach(["::7f00:1", "::a9fe:a9fe", "::ffff:7f00:1", "::ffff:0:7f00:1", "::ffff:0:a9fe:a9fe", "64:ff9b::7f00:1", "64:ff9b::a9fe:a9fe", "64:ff9b:1::1", "2002:7f00:1::", "fec0::1", "ff02::1", "224.0.0.1",
 			"239.255.255.250", "::ffff:127.0.0.1", "::ffff:169.254.169.254"] as $ip){
 			$this->assertFalse(SafeHttp::isPublicIP($ip), $ip);
 		}
 		foreach(["8.8.8.8", "93.184.215.14", "2606:4700:4700::1111"] as $ip){
 			$this->assertTrue(SafeHttp::isPublicIP($ip), $ip);
 		}
+	}
+
+	public function testRoutingRemovesOnlyTheLeadingInstallFolder(){
+		// A webID that contains the folder name must not be cut ("claudio" contains "audio")
+		$this->assertSame([1 => "user", 2 => "claudio"], GlobalFunctions::requestPathSegments("/audio/user/claudio/", "audio/"));
+		$this->assertSame([1 => "user", 2 => "claudio", 3 => "feed"], GlobalFunctions::requestPathSegments("/audio/user/claudio/feed/?x=1", "audio/"));
+		$this->assertSame([1 => "user", 2 => "audio"], GlobalFunctions::requestPathSegments("/audio/user/audio/", "audio/"));
+		$this->assertSame([], GlobalFunctions::requestPathSegments("/audio", "audio/"));
+		$this->assertSame([], GlobalFunctions::requestPathSegments("/AUDIO/", "audio/"));
+		$this->assertSame([1 => "faq"], GlobalFunctions::requestPathSegments("/audio/faq", "audio/"));
+		// At the site root nothing is removed
+		$this->assertSame([1 => "user", 2 => "claudio"], GlobalFunctions::requestPathSegments("/user/claudio/", ""));
+		$this->assertSame([1 => "index.php"], GlobalFunctions::requestPathSegments("/index.php", ""));
+		$this->assertSame([], GlobalFunctions::requestPathSegments("/", ""));
 	}
 
 	public function testRSSChannelDescriptionIsEscaped(){

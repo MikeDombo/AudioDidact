@@ -16,6 +16,15 @@ class LoopbackAllowedSafeHttp extends SafeHttp {
 }
 
 /**
+ * Treats the whole 127.0.0.0/8 range as public, to prove the "private" redirect target below is reachable
+ */
+class AnyLoopbackAllowedSafeHttp extends SafeHttp {
+	public static function isPublicIP($ip){
+		return mb_strpos($ip, "127.") === 0 || parent::isPublicIP($ip);
+	}
+}
+
+/**
  * @covers \AudioDidact\SafeHttp
  */
 class SafeHttpTest extends TestCase {
@@ -42,7 +51,8 @@ PHP
 		);
 		for($attempt = 0; $attempt < 5 && self::$server === null; $attempt++){
 			$port = random_int(20000, 40000);
-			$process = proc_open([PHP_BINARY, "-S", "127.0.0.1:" . $port, self::$dir . "/router.php"],
+			// Listen on every address, so a redirect to 127.0.0.2 reaches a real server
+			$process = proc_open([PHP_BINARY, "-S", "0.0.0.0:" . $port, self::$dir . "/router.php"],
 				[0 => ["pipe", "r"], 1 => ["file", "/dev/null", "w"], 2 => ["file", "/dev/null", "w"]], $pipes);
 			for($i = 0; $i < 50; $i++){
 				$socket = @fsockopen("127.0.0.1", $port, $errno, $errstr, 0.1);
@@ -83,28 +93,38 @@ PHP
 		$this->assertSame("image-bytes", LoopbackAllowedSafeHttp::fetch($this->url("/redirect-same"), 1024));
 	}
 
+	public function testTheRedirectTargetIsReachable(){
+		// Without this, the re-check test below could pass only because nothing answers at 127.0.0.2
+		$this->assertSame("image-bytes", AnyLoopbackAllowedSafeHttp::fetch($this->url("/redirect-private"), 1024));
+	}
+
 	public function testRechecksEveryRedirect(){
 		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage("Only public http and https URLs can be used.");
 		LoopbackAllowedSafeHttp::fetch($this->url("/redirect-private"), 1024);
 	}
 
 	public function testRefusesRedirectsToOtherSchemes(){
 		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage("Only public http and https URLs can be used.");
 		LoopbackAllowedSafeHttp::fetch($this->url("/redirect-file"), 1024);
 	}
 
 	public function testStopsRedirectLoops(){
 		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage("That URL redirected too many times.");
 		LoopbackAllowedSafeHttp::fetch($this->url("/loop"), 1024);
 	}
 
 	public function testEnforcesTheSizeLimit(){
 		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage("The file at that URL is too large.");
 		LoopbackAllowedSafeHttp::fetch($this->url("/big"), 1000);
 	}
 
 	public function testTheRealPolicyRefusesTheLocalServer(){
 		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage("Only public http and https URLs can be used.");
 		SafeHttp::fetch($this->url("/image"), 1024);
 	}
 }

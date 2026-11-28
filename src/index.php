@@ -7,12 +7,8 @@ require_once __DIR__ . "/header.php";
  * another subdirectory under that, then the user must be requesting a user page. If there is another subdirectory
  * called "feed", then the user is request the feed of a specific user.
  */
-$path = parse_url($_SERVER['REQUEST_URI'])["path"];
-$path = str_replace(strtolower(SUBDIR), "", strtolower($path));
-$url = explode("/", $path);
+$url = GlobalFunctions::requestPathSegments($_SERVER['REQUEST_URI'], SUBDIR);
 $webID = "";
-// Remove empty elements from the URL array
-$url = array_filter($url);
 
 // Make the homepage if requested
 if(count($url) == 0 || (count($url) == 1 && $url[1] == "index.php")){
