@@ -68,7 +68,8 @@ class User {
 		}
 
 		// Make sure the username and email address are not taken.
-		if($dal->emailExists($email) || $dal->usernameExists($uname)){
+		// The username also becomes the user's webID, which another user may already have chosen
+		if($dal->emailExists($email) || $dal->usernameExists($uname) || $dal->webIDExists($uname)){
 			return "Sign up failed:\nUsername or email already in use!";
 		}
 

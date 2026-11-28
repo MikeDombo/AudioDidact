@@ -36,7 +36,7 @@ block afterJqueryLoad
 			$(function (){
 				$('#privateFeed').bootstrapToggle().change(function (){
 					$.post("/#{subdir}updateUser.php", {
-						name: "privateFeed", value: $(this).prop('checked')
+						name: "privateFeed", value: $(this).prop('checked'), CSRF_TOKEN: "#{csrf}"
 					}, function (data){
 						if(processSuccess(data)){
 							processError(processSuccess(data));

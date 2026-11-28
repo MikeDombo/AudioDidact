@@ -29,6 +29,7 @@ jobs:
           --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
           --health-interval=5s --health-timeout=5s --health-retries=30
     env:
+      AD_BASE_URL: "http://localhost/"
       AD_DATABASE_DRIVER: mysql
       AD_DATABASE_CONNECTION_STRING: "mysql:host=127.0.0.1;dbname=podtube;charset=utf8mb4"
       AD_DATABASE_USER: root

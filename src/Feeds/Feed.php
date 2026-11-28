@@ -719,7 +719,7 @@ abstract class Feed {
 	 * @param    boolean  True if the end tag should be omitted. Defaults to false.
 	 * @return   string  formatted xml tag
 	 */
-	private function makeNode($tagName, $tagContent, array $attributes = null, $omitEndTag = false){
+	private function makeNode($tagName, $tagContent, ?array $attributes = null, $omitEndTag = false){
 		$nodeText = '';
 		$attrText = '';
 

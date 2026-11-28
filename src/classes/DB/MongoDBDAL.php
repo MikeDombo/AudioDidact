@@ -315,8 +315,9 @@ class MongoDBDAL extends DAL {
 	 */
 	public function makeDB($code){
 		if($code == 2){
-			// Lowercase every stored webID
+			// Lowercase every stored webID, then keep webIDs unique
 			$this->users->updateMany(["webID" => ['$regex' => '[A-Z]']], [['$set' => ["webID" => ['$toLower' => '$webID']]]]);
+			$this->users->createIndex(["webID" => 1], ["unique" => true, "name" => "webID_unique"]);
 		}
 	}
 
@@ -324,8 +325,12 @@ class MongoDBDAL extends DAL {
 		if($this->users->countDocuments(["webID" => ['$regex' => '[A-Z]']]) > 0){
 			return 2;
 		}
-
-		return 0;
+		foreach($this->users->listIndexes() as $index){
+			if($index->getName() === "webID_unique"){
+				return 0;
+			}
+		}
+		return 2;
 	}
 
 	/**

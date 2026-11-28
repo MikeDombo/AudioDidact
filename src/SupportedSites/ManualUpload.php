@@ -35,7 +35,7 @@ class ManualUpload extends SupportedSite {
 		$downloadPath = DOWNLOAD_PATH . DIRECTORY_SEPARATOR;
 		$downloadFilePath = $downloadPath . $this->video->getFilename();
 
-		$p = pathinfo($this->video->getURL())["extension"];
+		$p = mb_strtolower(pathinfo((string) $this->video->getURL(), PATHINFO_EXTENSION));
 		// If the thumbnail has not been downloaded, go ahead and download it
 		if(!file_exists($this->video->getThumbnailFilename())){
 			$this->downloadThumbnail();
@@ -80,7 +80,7 @@ class ManualUpload extends SupportedSite {
 	}
 
 	public function convert(){
-		$p = pathinfo($this->video->getURL())["extension"];
+		$p = mb_strtolower(pathinfo((string) $this->video->getURL(), PATHINFO_EXTENSION));
 		$path = getcwd() . DIRECTORY_SEPARATOR . DOWNLOAD_PATH . DIRECTORY_SEPARATOR;
 		$ffmpegOutFile = $path . $this->video->getFilename() . ".mp3";
 		if($p != "mp3"){

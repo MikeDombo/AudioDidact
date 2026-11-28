@@ -48,6 +48,10 @@ class WebIDMigrationTest extends TestCase {
 			$dal = $makeDAL();
 		}
 		catch(\PDOException $e){
+			// In CI the database must be there; a skip would let a broken MySQL service pass unnoticed
+			if(getenv("CI") !== false){
+				throw $e;
+			}
 			$this->markTestSkipped("Database not available: " . $e->getMessage());
 		}
 		$dal->makeDB();
@@ -71,5 +75,63 @@ class WebIDMigrationTest extends TestCase {
 		$this->assertSame("bob", $dal->getUserByWebID("BOB")->getUsername());
 		$this->assertSame("alice", $dal->getUserByWebID("Alice")->getUsername());
 		$this->assertTrue($dal->webIDExists("ALICE"));
+	}
+
+	/**
+	 * @dataProvider dalProvider
+	 */
+	public function testWebIDsStayUnique(callable $makeDAL){
+		try{
+			/** @var MySQLDAL $dal */
+			$dal = $makeDAL();
+		}
+		catch(\PDOException $e){
+			if(getenv("CI") !== false){
+				throw $e;
+			}
+			$this->markTestSkipped("Database not available: " . $e->getMessage());
+		}
+		$dal->makeDB();
+		$this->assertSame(0, $dal->verifyDB(), "a new database has the unique webID index");
+
+		$alice = new \AudioDidact\User();
+		$this->assertSame("Sign up success!", $alice->signup("alice", "alice-password", "alice@example.com", $dal, false));
+		$alice = $dal->getUserByUsername("alice");
+		$alice->setWebID("bob");
+		$dal->updateUser($alice);
+
+		// Bob's username would become the webID "bob", which Alice already uses
+		$bob = new \AudioDidact\User();
+		$this->assertStringContainsString("failed", $bob->signup("Bob", "bob-password", "bob@example.com", $dal, false));
+		$this->assertFalse($dal->usernameExists("bob"));
+
+		// The database itself also refuses a duplicate webID
+		$pdo = (new \ReflectionClass(\AudioDidact\DB\DAL::class))->getStaticPropertyValue("PDO");
+		$this->expectException(\PDOException::class);
+		$pdo->exec("INSERT INTO users (username, password, email, webID, feedText, feedLength, privateFeed, emailVerified)
+			VALUES ('carol', 'x', 'carol@example.com', 'bob', '', 25, 0, 0)");
+	}
+
+	/**
+	 * @dataProvider dalProvider
+	 */
+	public function testExistingDatabasesGetTheUniqueIndex(callable $makeDAL){
+		try{
+			/** @var MySQLDAL $dal */
+			$dal = $makeDAL();
+		}
+		catch(\PDOException $e){
+			if(getenv("CI") !== false){
+				throw $e;
+			}
+			$this->markTestSkipped("Database not available: " . $e->getMessage());
+		}
+		$dal->makeDB();
+		$pdo = (new \ReflectionClass(\AudioDidact\DB\DAL::class))->getStaticPropertyValue("PDO");
+		// Simulate a database created before the index existed
+		$pdo->exec($dal instanceof SQLite ? "DROP INDEX webID_unique" : "DROP INDEX webID_unique ON users");
+		$this->assertSame(2, $dal->verifyDB());
+		$dal->makeDB(2);
+		$this->assertSame(0, $dal->verifyDB());
 	}
 }

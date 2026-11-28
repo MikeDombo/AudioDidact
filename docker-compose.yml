@@ -13,6 +13,7 @@ services:
     depends_on:
       - mysql
     environment:
+      AD_BASE_URL: 'http://localhost/' # CHANGE ME to this site's public address
       AD_DATABASE_CONNECTION_STRING: 'mysql:host=mysql;dbname=audiodidact;charset=utf8'
       AD_DATABASE_PASSWORD: 'password'
       AD_API_KEYS_GOOGLE: '****' # CHANGE ME

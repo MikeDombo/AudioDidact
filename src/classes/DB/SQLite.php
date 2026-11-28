@@ -108,6 +108,22 @@ class SQLite extends MySQLDAL {
 		}
 	}
 
+	protected function mixedCaseWebIDCondition(){
+		// SQLite compares text case-sensitively by default
+		return "webID <> LOWER(webID)";
+	}
+
+	protected function hasWebIDIndex(){
+		$p = parent::$PDO->prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'webID_unique'");
+		$p->execute();
+
+		return count($p->fetchAll(\PDO::FETCH_ASSOC)) > 0;
+	}
+
+	protected function createWebIDIndex(){
+		parent::$PDO->exec("CREATE UNIQUE INDEX IF NOT EXISTS webID_unique ON $this->userTable (webID)");
+	}
+
 	/**
 	 * Function to return a list of database tables
 	 *

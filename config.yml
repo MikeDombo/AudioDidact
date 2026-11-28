@@ -3,6 +3,11 @@
 ####################################################
 
 
+# Required: the public address of this site, ending with a slash. Include the folder if AudioDidact is not at the
+# root of the site. All links (feeds, emails) use this address. Can also be set with AD_BASE_URL.
+# EX: "https://podcasts.example.com/" or "https://example.com/audiodidact/"
+base-url: ""
+
 # Set the directory where you want to download the thumbnails, videos, and audio. This must be publicly accessible
 download-directory: "temp"
 
@@ -34,7 +39,8 @@ database:
   ##### SQLite #####
 
   #driver: "sqlite"
-  #connection-string: "sqlite:database.sqlite"
+  # Keep the database file outside the web root, so it can never be downloaded
+  #connection-string: "sqlite:../audiodidact.sqlite"
 
   ##### END SQLite #####
 

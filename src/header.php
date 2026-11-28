@@ -10,8 +10,11 @@ if(ob_get_level()){
 
 // Check if we should be forcing HTTPS
 if(FORCE_HTTPS && !GlobalFunctions::is_ssl()){
-    header('HTTP/1.1 301 Moved Permanently');
-    header('Location: https://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI']);
+	// Redirect to the configured host, never to the request's Host header
+	$base = parse_url(LOCAL_URL);
+	$port = (isset($base["port"]) && $base["scheme"] === "https") ? ":" . $base["port"] : "";
+	header('HTTP/1.1 301 Moved Permanently');
+	header('Location: https://' . $base["host"] . $port . $_SERVER['REQUEST_URI']);
     exit();
 }
 

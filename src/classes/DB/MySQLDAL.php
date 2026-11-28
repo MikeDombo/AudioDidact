@@ -563,6 +563,11 @@ class MySQLDAL extends DAL {
 				// Execute all the statements
 				$p = parent::$PDO->prepare($generalSetupSQL . $sql);
 				$p->execute();
+				// Finish every statement of the batch before running the next query
+				while($p->nextRowset()){
+				}
+				$p->closeCursor();
+				$this->createWebIDIndex();
 			}
 			catch(\PDOException $e){
 				echo "Database creation failed! " . $e->getMessage();
@@ -615,8 +620,11 @@ class MySQLDAL extends DAL {
 			if(trim($alterSQL) !== ""){
 				parent::$PDO->exec($alterSQL);
 			}
-			// WebIDs are routed case-insensitively, so they are always stored in lowercase
-			parent::$PDO->exec("UPDATE $this->userTable SET webID = LOWER(webID) WHERE webID <> LOWER(webID)");
+			// WebIDs are routed case-insensitively, so they are always stored in lowercase and must be unique
+			parent::$PDO->exec("UPDATE $this->userTable SET webID = LOWER(webID) WHERE " . $this->mixedCaseWebIDCondition());
+			if(!$this->hasWebIDIndex()){
+				$this->createWebIDIndex();
+			}
 		}
 		catch(\PDOException $e){
 			echo "Database update failed! " . $e->getMessage();
@@ -696,7 +704,7 @@ class MySQLDAL extends DAL {
 				}
 			}
 
-			if($this->hasMixedCaseWebIDs()){
+			if($this->hasMixedCaseWebIDs() || !$this->hasWebIDIndex()){
 				return 2;
 			}
 
@@ -745,10 +753,35 @@ class MySQLDAL extends DAL {
 	 * @return bool
 	 */
 	protected function hasMixedCaseWebIDs(){
-		$p = parent::$PDO->prepare("SELECT COUNT(*) FROM $this->userTable WHERE webID <> LOWER(webID)");
+		$p = parent::$PDO->prepare("SELECT COUNT(*) FROM $this->userTable WHERE " . $this->mixedCaseWebIDCondition());
 		$p->execute();
 
 		return intval($p->fetchColumn()) > 0;
+	}
+
+	/**
+	 * @return string SQL condition matching webIDs that are not lowercase. BINARY makes the comparison
+	 * case-sensitive even on tables with a case-insensitive collation.
+	 */
+	protected function mixedCaseWebIDCondition(){
+		return "BINARY webID <> LOWER(webID)";
+	}
+
+	/**
+	 * @return bool true if the unique index on webID exists
+	 */
+	protected function hasWebIDIndex(){
+		$p = parent::$PDO->prepare("SHOW INDEX FROM $this->userTable WHERE Key_name = 'webID_unique'");
+		$p->execute();
+
+		return count($p->fetchAll(\PDO::FETCH_ASSOC)) > 0;
+	}
+
+	/**
+	 * Adds a unique index on webID. webID is a text column, so the index covers its first 191 characters.
+	 */
+	protected function createWebIDIndex(){
+		parent::$PDO->exec("CREATE UNIQUE INDEX webID_unique ON $this->userTable (webID(191))");
 	}
 
 	/**

@@ -365,13 +365,16 @@ class GlobalFunctions {
 	 * @param string $downloadDirectory absolute path of the download folder
 	 */
 	public static function ensureDownloadDirectory($downloadDirectory){
-		if(!file_exists($downloadDirectory)){
-			mkdir($downloadDirectory, 0775, true);
+		if(!file_exists($downloadDirectory) && !@mkdir($downloadDirectory, 0775, true)){
+			error_log("AudioDidact: unable to create the download folder " . $downloadDirectory);
+
+			return;
 		}
 		$htaccess = $downloadDirectory . "/.htaccess";
 		$expected = static::downloadDirectoryHtaccess();
-		if(!file_exists($htaccess) || file_get_contents($htaccess) !== $expected){
-			file_put_contents($htaccess, $expected);
+		if((!file_exists($htaccess) || file_get_contents($htaccess) !== $expected)
+			&& @file_put_contents($htaccess, $expected) === false){
+			error_log("AudioDidact: unable to write " . $htaccess . "; media in the download folder is not protected");
 		}
 	}
 
