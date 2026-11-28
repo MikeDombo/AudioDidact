@@ -50,8 +50,7 @@ function ymlOrEnvParse($configFile, $environmentVariablePrefix = "AD_"){
 		"DATABASE_CONNECTION_STRING" => ["name" => "database_connection-string", "type" => "string"],
 		"DATABASE_USER" => ["name" => "database_user", "type" => "string"],
 		"DATABASE_PASSWORD" => ["name" => "database_password", "type" => "string"],
-		"DATABASE_DATABASE_NAME" => ["name" => "database_database-name", "type" => "string"],
-		"SUPPORTED_SITES_CRTV" => ["name" => "supported-sites_crtv", "type" => "string"]
+		"DATABASE_DATABASE_NAME" => ["name" => "database_database-name", "type" => "string"]
 	];
 
 	foreach($configVariableNames as $k => $v){
@@ -76,7 +75,6 @@ define("GOOGLE_API_KEY", $ymlConfig["api-keys"]["google"]);
 define("DOWNLOAD_PATH", $ymlConfig["download-directory"]);
 define("EMAIL_FROM", $ymlConfig["email"]["from"]);
 define("EMAIL_ENABLED", $ymlConfig["email"]["enabled"]);
-define("SUPPORTED_SITES_CRTV", $ymlConfig["supported-sites"]["crtv"]);
 
 // Figure out what subdirectory we are in
 function getRootSubdirectory(){

@@ -7,7 +7,7 @@
 
 ## Description
 
-Makes an RSS podcast feed from given YouTube, Vimeo, SoundCloud, and CRTV URLs. Also supports manually uploading audio
+Makes an RSS podcast feed from given YouTube, Vimeo, and SoundCloud URLs. Also supports manually uploading audio
 or video, setting the metadata, and uploading album art.
 
 ## Table of Contents
@@ -74,7 +74,6 @@ All Available Environment Variables:
 - DATABASE_USER - string - Database connection username - only for MySQL
 - DATABASE_PASSWORD - string - Database password - Only for MySQL
 - DATABASE_DATABASE_NAME - string - Collection name for MongoDB
-- SUPPORTED_SITES_CRTV - string - nllinktoken cookie value from CRTV. Only required when you want to download from CRTV. CRTV subscription required.
 
 ## Docker
 Docker can be used to run AudioDidact with the automatically built [AudioDidact image](https://hub.docker.com/r/mikedombo/audiodidact/). An example docker-compose that uses MySQL is included in this repository.
