@@ -10,10 +10,6 @@ download-directory: "temp"
 api-keys:
   google: "****"
 
-supported-sites:
-  # Set this to the value of the CRTV nllinktoken cookie which is set after logging in
-  crtv: ""
-
 # Set to true if your server is setup for HTTPS (highly recommended)
 force-https: false
 

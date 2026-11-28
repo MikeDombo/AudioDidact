@@ -5,14 +5,12 @@ chdir(__DIR__ . "/../../src/");
 use \AudioDidact\SupportedSites\YouTube;
 use \AudioDidact\SupportedSites\Vimeo;
 use \AudioDidact\SupportedSites\SoundCloud;
-use \AudioDidact\SupportedSites\CRTV;
 use \PHPUnit\Framework\TestCase;
 
 /**
  * @covers AudioDidact\SupportedSites\YouTube
  * @covers AudioDidact\SupportedSites\Vimeo
  * @covers AudioDidact\SupportedSites\SoundCloud
- * @covers AudioDidact\SupportedSites\CRTV
  * Class SupportedSitesTest
  */
 class SupportedSitesTest extends TestCase {
@@ -38,19 +36,6 @@ class SupportedSitesTest extends TestCase {
 		$this->assertFalse(SoundCloud::supportsURL("something else"));
 		$this->assertFalse(SoundCloud::supportsURL("somethingelse"));
 		$this->assertFalse(SoundCloud::supportsURL("something.else"));
-	}
-
-	public function testCRTVSupportsURL(){
-		if(empty(SUPPORTED_SITES_CRTV)){
-			$this->assertFalse(CRTV::supportsURL("https://www.crtv.com/video/295-arm-all-the-teachers-chuck-woolery-guests--louder-with-crowder"));
-		}
-		else{
-			$this->assertTrue(CRTV::supportsURL("https://www.crtv.com/video/295-arm-all-the-teachers-chuck-woolery-guests--louder-with-crowder"));
-		}
-		$this->assertFalse(CRTV::supportsURL("https://youtu.be/0cJqiO_Q0KA"));
-		$this->assertFalse(CRTV::supportsURL("something else"));
-		$this->assertFalse(CRTV::supportsURL("somethingelse"));
-		$this->assertFalse(CRTV::supportsURL("something.else"));
 	}
 }
 
