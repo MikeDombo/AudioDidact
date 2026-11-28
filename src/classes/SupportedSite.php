@@ -262,6 +262,27 @@ abstract class SupportedSite {
 	}
 
 	/**
+	 * Normalizes a URL found in a third-party page or API response so it can be fetched safely. Protocol-relative
+	 * URLs ("//host/...") get "https:" added; the URL must then name http or https explicitly and its host must
+	 * be one of the given domains. Fetch only the returned string: the original could be read as a local path.
+	 *
+	 * @param string $url
+	 * @param string[] $domains
+	 * @return string|null the URL to fetch, or null if it must not be fetched
+	 */
+	public static function remoteURL($url, array $domains){
+		$url = trim((string) $url);
+		if(mb_substr($url, 0, 2) === "//"){
+			$url = "https:" . $url;
+		}
+		if(!preg_match('~^https?://~i', $url) || !static::urlHostMatches($url, $domains)){
+			return null;
+		}
+
+		return $url;
+	}
+
+	/**
 	 * Returns true if the URL's host is one of the given domains or a subdomain of one of them, and its scheme is
 	 * http or https. A URL without a scheme is treated as https.
 	 *

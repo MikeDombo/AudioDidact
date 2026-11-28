@@ -193,6 +193,58 @@ class SecurityTest extends TestCase {
 		$this->assertTrue(SupportedSite::urlHostMatches("//i1.sndcdn.com/a.jpg", ["sndcdn.com"]));
 	}
 
+	public function testRemoteURLsAreFetchedOnlyOverHttp(){
+		$this->assertSame("https://i1.sndcdn.com/a.jpg", SupportedSite::remoteURL("//i1.sndcdn.com/a.jpg", ["sndcdn.com"]));
+		$this->assertSame("https://i.vimeocdn.com/x.jpg", SupportedSite::remoteURL("https://i.vimeocdn.com/x.jpg", ["vimeocdn.com"]));
+		// A protocol-relative URL must become an https URL, never a local path
+		$url = SupportedSite::remoteURL("//a-v2.sndcdn.com/../../etc/hostname", ["sndcdn.com"]);
+		$this->assertStringStartsWith("https://", $url);
+		$this->assertNull(SupportedSite::remoteURL("/etc/passwd", ["sndcdn.com"]));
+		$this->assertNull(SupportedSite::remoteURL("i1.sndcdn.com/a.jpg", ["sndcdn.com"]));
+		$this->assertNull(SupportedSite::remoteURL("file:///etc/passwd", ["sndcdn.com"]));
+		$this->assertNull(SupportedSite::remoteURL("https://evil.example/a.jpg", ["sndcdn.com"]));
+	}
+
+	public function testSpecialIPv6AndMulticastRangesAreBlocked(){
+		foreach(["64:ff9b::7f00:1", "64:ff9b::a9fe:a9fe", "64:ff9b:1::1", "2002:7f00:1::", "fec0::1", "ff02::1", "224.0.0.1",
+			"239.255.255.250", "::ffff:127.0.0.1", "::ffff:169.254.169.254"] as $ip){
+			$this->assertFalse(SafeHttp::isPublicIP($ip), $ip);
+		}
+		foreach(["8.8.8.8", "93.184.215.14", "2606:4700:4700::1111"] as $ip){
+			$this->assertTrue(SafeHttp::isPublicIP($ip), $ip);
+		}
+	}
+
+	public function testRSSChannelDescriptionIsEscaped(){
+		$u = new User();
+		$u->setUsername("feedtest");
+		$u->setWebID("feedtest");
+		$details = $u->getFeedDetails();
+		$details["description"] = '<script>alert(1)</script> http://a.b/?"onmouseover="x"';
+		$u->setFeedDetails($details);
+		$xml = \AudioDidact\PodTube::makeFullFeed($u, GlobalFunctions::getDAL(), true)->generateFeed();
+		$this->assertStringNotContainsString("<script>", $xml);
+		$this->assertStringNotContainsString('"onmouseover', $xml);
+		$this->assertStringContainsString("&lt;script&gt;", $xml);
+	}
+
+	public function testBaseURLComesFromConfigNotTheHostHeader(){
+		$php = escapeshellarg(PHP_BINARY);
+		$script = escapeshellarg('require "' . addslashes(realpath(__DIR__ . "/../../src/header.php")) . '"; echo "\nRESULT=", LOCAL_URL, "|", SUBDIR, "\n";');
+		// Load the app with a forged Host header and a configured base-url
+		$out = (string) shell_exec("HTTP_HOST=evil.example AD_BASE_URL=https://Podcasts.Example.com:8443/audio " . $php . " -r " . $script . " 2>&1");
+		$this->assertMatchesRegularExpression('~^RESULT=https://podcasts\.example\.com:8443/audio/\|audio/$~m', $out);
+		$this->assertStringNotContainsString("evil.example", $out);
+		// Without a base-url the app refuses to start
+		$lines = [];
+		exec("env -u AD_BASE_URL HTTP_HOST=evil.example " . $php . " -r " . $script . " 2>&1", $lines, $code);
+		$this->assertSame(1, $code);
+		$this->assertStringContainsString("set base-url", implode("\n", $lines));
+		foreach(["ftp://example.com/", "example.com", "https:///x"] as $bad){
+			$this->assertNull(parseBaseURL($bad), $bad);
+		}
+	}
+
 	public function testSameHostCheck(){
 		$this->assertTrue(GlobalFunctions::isSameHost("https://Example.com", "http://example.com/sub/"));
 		$this->assertTrue(GlobalFunctions::isSameHost("http://example.com:8080/page", "http://example.com:8080/"));

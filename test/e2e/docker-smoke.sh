@@ -57,7 +57,7 @@ else
 	DB_ENV=(-e AD_DATABASE_CONNECTION_STRING="mysql:host=$DB;dbname=audiodidact;charset=utf8mb4"
 		-e AD_DATABASE_USER=root -e AD_DATABASE_PASSWORD=root)
 fi
-docker run -d --name "$APP" --network "$NET" -p "${PORT}:80" "${DB_ENV[@]}" \
+docker run -d --name "$APP" --network "$NET" -p "${PORT}:80" "${DB_ENV[@]}" -e AD_BASE_URL="$BASE/" \
 	-e AD_EMAIL_ENABLED=false -e AD_FORCE_HTTPS=false "$IMAGE" >/dev/null
 for _ in $(seq 1 60); do
 	curl -s -o /dev/null "$BASE/faq" && break
@@ -71,6 +71,11 @@ in_app 'printf "<?php echo 6*7;" > /var/www/html/temp/evil.php; echo hi > /var/w
 status 403 "download folder is not listed" "$BASE/temp/"
 status 403 "PHP in the download folder is not served" "$BASE/temp/evil.php"
 body_lacks "PHP in the download folder does not run" "42"
+# A folder that is allowed to serve everything still must not run PHP: php_flag engine off is inherited
+in_app 'mkdir -p /var/www/html/temp/sub && echo "Require all granted" > /var/www/html/temp/sub/.htaccess && printf "<?php echo 6*7;" > /var/www/html/temp/sub/probe.php'
+status 200 "PHP engine check file is reachable when allowed" "$BASE/temp/sub/probe.php"
+body_has "PHP is switched off in the download folder (source is returned)" "<?php echo 6*7;"
+in_app 'rm -rf /var/www/html/temp/sub'
 status 403 "non-media files in the download folder are not served" "$BASE/temp/notes.txt"
 status 403 "SQLite file in the download folder is not served" "$BASE/temp/data.sqlite3"
 status 403 "SQLite database in the web root is not served" "$BASE/data.sqlite"
@@ -97,6 +102,12 @@ status 200 "profile is reachable with any capitalisation" "$BASE/user/ALICE/"
 body_lacks "profile for ALICE exists" "Invalid User"
 status 200 "own profile opens in edit mode" -b "$ALICE" "$BASE/user/alice/"
 body_has "own profile opens in edit mode" 'id="privateFeed"'
+body_has "private-feed switch sends the CSRF token" "prop('checked'), CSRF_TOKEN: \"$(csrf "$ALICE")\""
+
+echo "== Links use the configured base URL, not the Host header"
+status 200 "profile requested with a forged Host header" -H "Host: evil.example" "$BASE/user/alice/"
+body_has "links use the configured base URL" "$BASE/user/alice/feed/"
+body_lacks "forged Host header is not used" "evil.example"
 
 echo "== Private feed is only readable by its owner"
 status 200 "make Alice's feed private" -b "$ALICE" -c "$ALICE" -H "Origin: $BASE" \
@@ -117,8 +128,9 @@ else
 	in_app 'ffmpeg -nostdin -loglevel error -f lavfi -i sine=frequency=440:duration=2 -q:a 9 -y /tmp/e2e.mp3'
 	docker cp "$APP:/tmp/e2e.mp3" "$WORK/e2e.mp3" >/dev/null
 fi
+# upload <art> <description> [file] [filename]
 upload(){
-	curl -s -o "$WORK/body" -b "$ALICE" -H "Origin: $BASE" -F "yt=@$WORK/e2e.mp3;type=audio/mpeg" \
+	curl -s -o "$WORK/body" -b "$ALICE" -H "Origin: $BASE" -F "yt=@${3:-$WORK/e2e.mp3};type=audio/mpeg;filename=${4:-e2e.mp3}" \
 		--form-string "art=$1" --form-string "title=Test <b>title</b>" --form-string "author=Tester" \
 		--form-string "description=$2" --form-string "audvid=0" --form-string "CSRF_TOKEN=$(csrf "$ALICE")" \
 		"$BASE/upload.php"
@@ -138,7 +150,8 @@ fi
 
 XSS='Links: http://a.b/?"onmouseover="alert(document.domain)" and <script>alert(1)</script>'
 upload 'data:image/$(touch /tmp/pwned-art);base64,'"$PNG_B64" "$XSS"
-body_has "upload with a valid PNG succeeds" '"error":false'
+body_has "upload with a valid PNG is accepted" '"error":false'
+body_lacks "upload finishes processing without an error" '"stage":-1'
 if in_app 'test -e /tmp/pwned-art'; then fail "shell syntax in the art MIME type did not run"; else pass "shell syntax in the art MIME type did not run"; fi
 HASH="$(sha256sum "$WORK/e2e.mp3" | cut -c1-64)"
 status 200 "uploaded audio is served" "$BASE/temp/$HASH.mp3"
@@ -148,7 +161,20 @@ body_has "episode is listed" "Test &lt;b&gt;title&lt;/b&gt;"
 body_has "script in a description is escaped" "&lt;script&gt;alert(1)&lt;/script&gt;"
 body_lacks "script in a description does not run" "<script>alert(1)"
 body_lacks "a link cannot break out of its href" '"onmouseover'
+echo "== Upload with an uppercase extension"
+if command -v ffmpeg >/dev/null 2>&1; then
+	ffmpeg -nostdin -loglevel error -f lavfi -i sine=frequency=660:duration=2 -q:a 9 -y "$WORK/upper.mp3"
+else
+	in_app 'ffmpeg -nostdin -loglevel error -f lavfi -i sine=frequency=660:duration=2 -q:a 9 -y /tmp/upper.mp3'
+	docker cp "$APP:/tmp/upper.mp3" "$WORK/upper.mp3" >/dev/null
+fi
+upload "data:image/png;base64,$PNG_B64" "Uppercase upload" "$WORK/upper.mp3" "Song.MP3"
+body_has "Song.MP3 is accepted" '"error":false'
+body_lacks "Song.MP3 finishes processing without an error" '"stage":-1'
+UPPER_HASH="$(sha256sum "$WORK/upper.mp3" | cut -c1-64)"
+
 status 200 "owner can read the feed with the episode" -u "alice:alice-password" "$BASE/user/alice/feed/"
+body_has "feed lists the Song.MP3 episode" "$UPPER_HASH.mp3"
 body_has "feed lists the episode" "$HASH.mp3"
 body_lacks "feed description is escaped" "<script>alert(1)"
 

@@ -3,78 +3,36 @@ stages:
   - stage
   - deploy
 
-before_script:
-  - echo "deb http://ftp.debian.org/debian jessie-backports main" >> /etc/apt/sources.list
-  - echo "deb http://ftp.debian.org/debian jessie main non-free contrib" >> /etc/apt/sources.list
-  - apt-get update -yqq && apt-get install -yqq ffmpeg zip unzip python-software-properties
-  - curl -sL https://deb.nodesource.com/setup_9.x | bash -
-  - apt-get install nodejs
-  - pecl update-channels
-  - pecl install -f xdebug-2.5.5
-  # Install PHP extensions
-  - docker-php-ext-install pdo_mysql
-  - docker-php-ext-enable xdebug
-  # Install and run Composer
-  - curl -sS https://getcomposer.org/installer | php
-  - cd src
-  - rm -f composer.lock
-  - php ../composer.phar require --no-update phpunit/phpunit:^5.7
-  - php ../composer.phar install --no-dev
-  
-# Set any variables we need
-variables:
-  # Configure mysql environment variables (https://hub.docker.com/r/_/mysql/)
-  MYSQL_DATABASE: podtube
-  MYSQL_ROOT_PASSWORD: root
-
-# Run our tests
-# If Xdebug was installed you can generate a coverage report and see code coverage metrics.
-
-test:7.0:
+# Tests mirror .github/workflows/ci.yml: PHPUnit against MySQL 8.4 on each supported PHP version.
+.phpunit:
   stage: test
-  # This file is a template, and might need editing before it works on your project.
-  # Select image from https://hub.docker.com/_/php/
-  image: php:7.0
   services:
-    - mysql:5.7
-  script:
-    - vendor/bin/phpunit --configuration ../phpunit.xml --coverage-text --colors=never
-
-test:5.6:
-  stage: test
-  # This file is a template, and might need editing before it works on your project.
-  # Select image from https://hub.docker.com/_/php/
-  image: php:5.6
-  services:
-    - mysql:5.7
-  script:
-    - vendor/bin/phpunit --configuration ../phpunit.xml --coverage-text --colors=never
-  
-test:latest:
-  stage: test
-  image: php:latest
-  services:
-    - mysql:5.7
+    - name: mysql:8.4
+      alias: mysql
+  variables:
+    MYSQL_DATABASE: podtube
+    MYSQL_ROOT_PASSWORD: root
+    AD_BASE_URL: "http://localhost/"
+    AD_DATABASE_CONNECTION_STRING: "mysql:host=mysql;dbname=podtube;charset=utf8mb4"
+    AD_DATABASE_USER: root
+    AD_DATABASE_PASSWORD: root
+    AD_EMAIL_ENABLED: "false"
   before_script:
-    - echo "deb http://ftp.debian.org/debian jessie-backports main" >> /etc/apt/sources.list
-    - echo "deb http://ftp.debian.org/debian jessie main non-free contrib" >> /etc/apt/sources.list
-    - apt-get update -yqq && apt-get install -yqq ffmpeg zip unzip python-software-properties
-    - curl -sL https://deb.nodesource.com/setup_9.x | bash -
-    - apt-get install nodejs
-    - pecl update-channels
-    - pecl install -f xdebug
-    # Install PHP extensions
-    - docker-php-ext-install pdo_mysql
-    - docker-php-ext-enable xdebug
-    # Install and run Composer
-    - curl -sS https://getcomposer.org/installer | php
-    - cd src
-    - rm -f composer.lock
-    - php ../composer.phar require --no-update phpunit/phpunit:^5.7
-    - php ../composer.phar install --no-dev
+    - apt-get update -yqq && apt-get install -yqq ffmpeg unzip git
+    - docker-php-ext-install pdo_mysql > /dev/null
+    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+    - cd src && composer install --no-interaction --no-progress --prefer-dist && cd ..
   script:
-    - vendor/bin/phpunit --configuration ../phpunit.xml --coverage-text --colors=never
-  
+    - src/vendor/bin/phpunit --configuration "$CI_PROJECT_DIR/phpunit.xml" --no-coverage --no-logging --testsuite Local,Database
+
+test:8.3:
+  extends: .phpunit
+  image: php:8.3
+
+test:8.4:
+  extends: .phpunit
+  image: php:8.4
+
 stage:
   stage: stage
   environment:

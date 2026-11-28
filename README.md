@@ -42,6 +42,7 @@ Download this repository and then edit `config.yml` to add your [Google API serv
 Set "force-https" to true if you want to use SSL.
 
 - AudioDidact requires PHP 8.2 or newer and `ffmpeg` on the `PATH`.
+- Set `base-url` in `config.yml` (or `AD_BASE_URL`) to the site's public address, for example `https://podcasts.example.com/`. It is required: AudioDidact will not start without it, and every link it generates (feeds, emails) uses it.
 - With Apache, the web root needs `AllowOverride All` so the bundled `.htaccess` files apply. They block access to configuration, SQLite databases and application code, and stop anything in the download folder from running as PHP. Other web servers need equivalent rules.
 - If you use SQLite, keep the database file outside the web root (for example `sqlite:/var/lib/audiodidact/db.sqlite`).
 - Set database configuration, also in `config.yml`.
@@ -63,6 +64,7 @@ Examples:
 - database: connection-string = AD_DATABASE_CONNECTION_STRING
 
 All Available Environment Variables:
+- BASE_URL - string - Required. Public address of the site, ending with a slash, e.g. `https://podcasts.example.com/`
 - API_KEYS_GOOGLE - string - Google API Key used for getting YouTube video title and description
 - DOWNLOAD_DIRECTORY - string - Directory where podcast media is stored. Must be publicly accessible
 - FORCE_HTTPS - [true|false] - True redirects all requests to https.

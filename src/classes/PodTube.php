@@ -52,7 +52,8 @@ class PodTube {
 		$feed = new RSS2;
 		$feed->setTitle($feedTitle);
 		$feed->setLink(LOCAL_URL);
-		$feed->setDescription($feedDescription);
+		// The description is written by the user; escape it like episode descriptions
+		$feed->setDescription(GlobalFunctions::textToSafeHTML($feedDescription, false));
 		$feed->setImage($feedTitle, LOCAL_URL, $imageURL);
 
 		$feed->setDate(date(DATE_RSS, time()));

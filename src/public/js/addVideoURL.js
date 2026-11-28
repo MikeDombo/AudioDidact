@@ -57,7 +57,7 @@ function ajaxStream(csrfToken){
 
 							if(result.stage === -1){
 								error = result.error;
-								$('#Error-Modal-Text').html(error);
+								$('#Error-Modal-Text').text(error);
 								$('#Error-Modal').modal({
 									show: true
 								});

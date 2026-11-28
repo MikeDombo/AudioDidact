@@ -168,17 +168,17 @@ class YouTube extends SupportedSite {
 
 		$youtubeJSONData = json_decode(mb_substr($html, 0, $offset), true);
 		if($youtubeJSONData == null){
-			throw new \Exception("<h3>Download Failed</h3><h4>Unable to find JSON data from YouTube</h4>");
+			throw new \Exception("Download failed: unable to find JSON data from YouTube.");
 		}
 
 		if(isset($youtubeJSONData["args"]["livestream"]) && $youtubeJSONData["args"]["livestream"] && (!isset($youtubeJSONData["args"]["url_encoded_fmt_stream_map"]) || $youtubeJSONData["args"]["url_encoded_fmt_stream_map"] == "")){
-			throw new \Exception("<h3>Download Failed</h3><h4>This URL is a livestream, try again when the stream has ended</h4>");
+			throw new \Exception("Download failed: this URL is a livestream. Try again when the stream has ended.");
 		}
 
 		if(!isset($youtubeJSONData["args"]["url_encoded_fmt_stream_map"]) || $youtubeJSONData["args"]["url_encoded_fmt_stream_map"] == ""){
 			error_log("Couldn't download " . $id . " because could not find url_encoded_fmt_stream_map");
 			error_log(json_encode($youtubeJSONData));
-			throw new \Exception("<h3>Download Failed</h3><h4>Try again later</h4>");
+			throw new \Exception("Download failed. Try again later.");
 		}
 
 		$encodedStreamMap = $youtubeJSONData["args"]["url_encoded_fmt_stream_map"];

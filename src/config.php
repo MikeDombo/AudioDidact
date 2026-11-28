@@ -43,6 +43,7 @@ function ymlOrEnvParse($configFile, $environmentVariablePrefix = "AD_"){
 		"API_KEYS_GOOGLE" => ["name" => "api-keys_google", "type" => "string"],
 		"DOWNLOAD_DIRECTORY" => ["name" => "download-directory", "type" => "string"],
 		"FORCE_HTTPS" => ["name" => "force-https", "type" => "boolean"],
+		"BASE_URL" => ["name" => "base-url", "type" => "string"],
 		"EMAIL_FROM" => ["name" => "email_from", "type" => "string"],
 		"EMAIL_ENABLED" => ["name" => "email_enabled", "type" => "boolean"],
 		"DATABASE_DRIVER" => ["name" => "database_driver", "type" => "string"],
@@ -76,26 +77,44 @@ define("DOWNLOAD_PATH", $ymlConfig["download-directory"]);
 define("EMAIL_FROM", $ymlConfig["email"]["from"]);
 define("EMAIL_ENABLED", $ymlConfig["email"]["enabled"]);
 
-// Figure out what subdirectory we are in
-function getRootSubdirectory(){
-	$path = explode("/", $_SERVER["PHP_SELF"]);
-	array_pop($path); // Remove PHP file from path
-	array_shift($path); // Removing beginning slash
-	$subdir =  implode("/", $path);
-	// If we're in a subdirectory, end with a trailing slash
-	if(!empty($subdir)){
-		$subdir .= "/";
+/**
+ * Parses the base-url setting: the public address of this install, such as https://podcasts.example.com/ or
+ * https://example.com/audiodidact/. Every absolute URL (feeds, email links, cookies) comes from this setting and
+ * never from the request's Host header, which the client controls.
+ *
+ * @param string $baseURL
+ * @return array|null ["url" => normalized URL ending in "/", "subdir" => path below the host ending in "/" or ""]
+ */
+function parseBaseURL($baseURL){
+	$parts = parse_url(trim((string) $baseURL));
+	if(!is_array($parts) || empty($parts["host"]) || empty($parts["scheme"])){
+		return null;
 	}
-	return $subdir;
+	$scheme = mb_strtolower($parts["scheme"]);
+	if($scheme !== "http" && $scheme !== "https"){
+		return null;
+	}
+	$path = trim(isset($parts["path"]) ? $parts["path"] : "", "/");
+	$subdir = $path === "" ? "" : $path . "/";
+	$port = isset($parts["port"]) ? ":" . $parts["port"] : "";
+
+	return ["url" => $scheme . "://" . mb_strtolower($parts["host"]) . $port . "/" . $subdir, "subdir" => $subdir];
 }
 
-define("SUBDIR", getRootSubdirectory());
+$baseURL = parseBaseURL(isset($ymlConfig["base-url"]) ? $ymlConfig["base-url"] : "");
+if($baseURL === null){
+	$message = "AudioDidact is not configured: set base-url in config.yml (or the AD_BASE_URL environment variable) "
+		. "to this site's public address, for example https://podcasts.example.com/";
+	error_log($message);
+	http_response_code(500);
+	echo $message . "\n";
+	exit(1);
+}
+define("SUBDIR", $baseURL["subdir"]);
+define("LOCAL_URL", $baseURL["url"]);
 
 // Fix for commandline running
 if(php_sapi_name() === "cli"){
-	if(!isset($_SERVER["HTTP_HOST"])){
-		$_SERVER["HTTP_HOST"] = "localhost";
-	}
 	if(!isset($_SERVER["REQUEST_URI"])){
 		$_SERVER["REQUEST_URI"] = "";
 	}
@@ -103,19 +122,6 @@ if(php_sapi_name() === "cli"){
 		$_SERVER["HTTPS"] = "on";
 	}
 }
-
-// Use the subdir to set the full LOCAL_URL
-function getLocalURL($subdir){
-	$protocol = \AudioDidact\GlobalFunctions::is_ssl() ? "https://" : "http://";
-	$localURL = $protocol . $_SERVER["HTTP_HOST"] . "/" . $subdir;
-	// Always end with a trailing slash
-	if(mb_substr($localURL, -1, 1) != "/"){
-		$localURL .= "/";
-	}
-	return $localURL;
-}
-
-define("LOCAL_URL", getLocalURL(SUBDIR));
 
 $dbData = $ymlConfig["database"];
 switch(strtolower($dbData["driver"])){

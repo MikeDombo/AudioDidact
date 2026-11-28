@@ -8,7 +8,7 @@ class SoundCloud extends SupportedSite {
 	// Setup global variables
 	private $streamsBaseURL = "https://api.soundcloud.com/tracks/XYZ/streams?client_id=";
 	private $clientID;
-	private $invalidURLMessage = "Invalid SoundCloud URL Entered.<br/>Valid URLs look like https://soundcloud.com/user_name/xxxxxxxxxxxx";
+	private $invalidURLMessage = "Invalid SoundCloud URL entered. Valid URLs look like https://soundcloud.com/user_name/xxxxxxxxxxxx";
 	private $thumbnailURL;
 	private $audioJSON;
 
@@ -45,7 +45,7 @@ class SoundCloud extends SupportedSite {
 		}
 	}
 
-	private function cURLHTTPGet($url, $ssl = false){
+	private function cURLHTTPGet($url){
 		$ch = curl_init($url);
 		$headers = [
 			"User-Agent: curl/7.16.3 (i686-pc-cygwin) libcurl/7.16.3 OpenSSL/0.9.8h zlib/1.2.3 libssh2/0.15-CVS",
@@ -59,10 +59,8 @@ class SoundCloud extends SupportedSite {
 		curl_setopt($ch, CURLOPT_TIMEOUT, 30);
 		curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
 		curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-		if($ssl){
-			curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-			curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-		}
+		curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+		curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
 		$response = curl_exec($ch);
 		$responseCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 		if($responseCode != 200 && $responseCode != 302 && $responseCode != 304){
@@ -74,15 +72,15 @@ class SoundCloud extends SupportedSite {
 
 	private function getVideoInfo($str){
 		$str = str_replace("http://", "https://", $str);
-		$webpage = $this->cURLHTTPGet($str, true);
+		$webpage = $this->cURLHTTPGet($str);
 
 		// Find javascript URLs to get a client ID
 		preg_match_all("/<script.*src=\"(.*app-.*)\"\s*>/i", $webpage, $jsURLs);
 		if(!isset($jsURLs[1][0])){
 			return false;
 		}
-		$jsURL = $jsURLs[1][0];
-		if(!static::urlHostMatches($jsURL, ["sndcdn.com", "soundcloud.com"])){
+		$jsURL = static::remoteURL($jsURLs[1][0], ["sndcdn.com", "soundcloud.com"]);
+		if($jsURL === null){
 			return false;
 		}
 		// Grab the client ID from te javascript
@@ -134,7 +132,8 @@ class SoundCloud extends SupportedSite {
 					$this->thumbnailURL = str_replace("large.jpg", "t500x500.jpg", $a["user"]["avatar_url"]);
 				}
 
-				if(!static::urlHostMatches($this->thumbnailURL, ["sndcdn.com"])){
+				$this->thumbnailURL = static::remoteURL($this->thumbnailURL, ["sndcdn.com"]);
+				if($this->thumbnailURL === null){
 					return false;
 				}
 

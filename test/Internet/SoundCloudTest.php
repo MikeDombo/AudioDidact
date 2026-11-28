@@ -30,12 +30,12 @@ class SoundCloudTest extends TestCase {
 	}
 
 	public function testNonSoundCloudURL(){
-        $this->expectExceptionMessage("Invalid SoundCloud URL Entered.");
+        $this->expectExceptionMessage("Invalid SoundCloud URL entered.");
 		new SoundCloud("http://youtube.com/watch?v=12345678911", false);
 	}
 
 	public function testBadURL(){
-        $this->expectExceptionMessage("Invalid SoundCloud URL Entered.");
+        $this->expectExceptionMessage("Invalid SoundCloud URL entered.");
 		new SoundCloud("http://soundcloud.com/ravishouse/", false);
 	}
 

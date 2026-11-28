@@ -143,7 +143,52 @@ class SafeHttp {
 		if(defined("FILTER_FLAG_GLOBAL_RANGE")){
 			$flags |= FILTER_FLAG_GLOBAL_RANGE;
 		}
+		if(filter_var($ip, FILTER_VALIDATE_IP, $flags) === false){
+			return false;
+		}
+		// Ranges PHP's filter lets through, but which can reach internal addresses (IPv6 translation and tunnels)
+		// or are never valid destinations (multicast, deprecated site-local)
+		foreach(static::BLOCKED_RANGES as $range){
+			if(static::inRange($ip, $range)){
+				return false;
+			}
+		}
 
-		return filter_var($ip, FILTER_VALIDATE_IP, $flags) !== false;
+		return true;
+	}
+
+	const BLOCKED_RANGES = [
+		"64:ff9b::/96",   // NAT64
+		"64:ff9b:1::/48", // local-use NAT64
+		"2002::/16",      // 6to4
+		"fec0::/10",      // site-local (deprecated)
+		"ff00::/8",       // IPv6 multicast
+		"224.0.0.0/4",    // IPv4 multicast
+	];
+
+	/**
+	 * @param string $ip
+	 * @param string $cidr
+	 * @return bool true if the address is inside the CIDR range (same address family only)
+	 */
+	private static function inRange($ip, $cidr){
+		list($network, $bits) = explode("/", $cidr);
+		$ipBytes = @inet_pton($ip);
+		$networkBytes = @inet_pton($network);
+		if($ipBytes === false || $networkBytes === false || strlen($ipBytes) !== strlen($networkBytes)){
+			return false;
+		}
+		$bits = intval($bits);
+		$fullBytes = intdiv($bits, 8);
+		if(substr($ipBytes, 0, $fullBytes) !== substr($networkBytes, 0, $fullBytes)){
+			return false;
+		}
+		$remaining = $bits % 8;
+		if($remaining === 0){
+			return true;
+		}
+		$mask = (0xFF << (8 - $remaining)) & 0xFF;
+
+		return (ord($ipBytes[$fullBytes]) & $mask) === (ord($networkBytes[$fullBytes]) & $mask);
 	}
 }
